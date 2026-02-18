@@ -8,43 +8,14 @@ A bookmark manager web app built with Next.js, Supabase, and Tailwind CSS. Users
 - **Auth & Database**: Supabase (Google OAuth, PostgreSQL, Realtime)
 - **Styling**: Tailwind CSS
 
-## Getting Started
-
-```bash
-npm install
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### Environment Variables
-
-Create a `.env.local` file with:
-
-```
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-```
-
 ---
 
 ## Challenges & Solutions
 
-### 1. Realtime Subscriptions Not Firing
-
-**Problem:** The UI wasn't updating when a new bookmark was added, despite setting up a Supabase Realtime subscription. No errors were thrown.
-
-**Root Cause:** The `bookmarks` table was not added to the Supabase Realtime publication (`supabase_realtime`).
-
-**Fix:** Running this in the Supabase SQL editor:
-
-```sql
-ALTER PUBLICATION supabase_realtime ADD TABLE bookmarks;
-```
 
 ---
 
-### 2. Realtime Updates Showing Other Users' Bookmarks
+### 1. Realtime Updates Showing Other Users' Bookmarks
 
 **Problem:** When any user added a bookmark, it appeared in every logged-in user's feed — a privacy bug.
 
@@ -68,7 +39,7 @@ const channel = supabase
 
 ---
 
-### 3. Google OAuth Redirect Failing After Deployment
+### 2. Google OAuth Redirect Failing After Deployment
 
 **Problem:** Google OAuth worked on `localhost` but returned `Error 400: redirect_uri_mismatch` after deploying to Vercel.
 
