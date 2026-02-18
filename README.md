@@ -1,36 +1,100 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bookmark Manager
+
+A bookmark manager web app built with Next.js, Supabase, and Tailwind CSS. Users can sign in with Google and manage their personal bookmarks.
+
+## Tech Stack
+
+- **Framework**: Next.js (App Router)
+- **Auth & Database**: Supabase (Google OAuth, PostgreSQL, Realtime)
+- **Styling**: Tailwind CSS
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment Variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Create a `.env.local` file with:
 
-## Learn More
+```
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+```
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Challenges & Solutions
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 1. Realtime Subscriptions Not Firing
 
-## Deploy on Vercel
+**Problem:** The UI wasn't updating when a new bookmark was added, despite setting up a Supabase Realtime subscription. No errors were thrown.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Root Cause:** The `bookmarks` table was not added to the Supabase Realtime publication (`supabase_realtime`).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Fix:** Running this in the Supabase SQL editor:
+
+```sql
+ALTER PUBLICATION supabase_realtime ADD TABLE bookmarks;
+```
+
+---
+
+### 2. Realtime Updates Showing Other Users' Bookmarks
+
+**Problem:** When any user added a bookmark, it appeared in every logged-in user's feed — a privacy bug.
+
+**Root Cause:** The Realtime subscription had no filter, so it broadcast all `INSERT` events globally.
+
+**Fix:** Scoping the subscription to the current user's `user_id`:
+
+```ts
+const channel = supabase
+  .channel('bookmarks')
+  .on('postgres_changes', {
+    event: 'INSERT',
+    schema: 'public',
+    table: 'bookmarks',
+    filter: `user_id=eq.${user?.id}`,
+  }, (payload) => {
+    setBookmarks((prev) => [...prev, payload.new as Bookmark]);
+  })
+  .subscribe();
+```
+
+---
+
+### 3. Google OAuth Redirect Failing After Deployment
+
+**Problem:** Google OAuth worked on `localhost` but returned `Error 400: redirect_uri_mismatch` after deploying to Vercel.
+
+**Root Cause:**
+- The production URL was not added to Google Cloud Console's Authorized Redirect URIs.
+- Supabase's Site URL still pointed to `http://localhost:3000`.
+
+**Fix:**
+- In **Google Cloud Console → OAuth 2.0 Credentials**, added:
+  ```
+  https://<your-project>.supabase.co/auth/v1/callback
+  ```
+- In **Supabase → Authentication → URL Configuration**, updated:
+  - **Site URL** → production Vercel URL
+  - **Redirect URLs** → `https://your-app.vercel.app/**`
+
+---
+
+### 4. User Session Lost on Page Refresh
+
+**Problem:** Refreshing the page would log the user out.
+
+**Root Cause:** The Supabase client wasn't distinguishing between client and server contexts in Next.js App Router, so session cookies weren't being handled correctly.
+
+**Fix:** Using the correct client from `@supabase/ssr` depending on context:
+- **Client components** → `createBrowserClient`
+- **Server components / middleware** → `createServerClient` with cookie handling
+
+And ensuring `middleware.ts` refreshes the session on every request to keep the auth token cookie valid.
