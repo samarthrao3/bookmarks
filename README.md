@@ -48,17 +48,15 @@ const channel = supabase
 - Supabase's Site URL still pointed to `http://localhost:3000`.
 
 **Fix:**
-- In **Google Cloud Console → OAuth 2.0 Credentials**, added:
-  ```
-  https://<your-project>.supabase.co/auth/v1/callback
-  ```
+- In **Google Cloud Console → OAuth 2.0 Credentials**, added supabase callback URL
+
 - In **Supabase → Authentication → URL Configuration**, updated:
   - **Site URL** → production Vercel URL
-  - **Redirect URLs** → `https://your-app.vercel.app/**`
+  - **Redirect URLs** → `https://bookmarks-abstra.vercel.app/`
 
 ---
 
-### 4. User Session Lost on Page Refresh
+### 3. User Session Lost on Page Refresh
 
 **Problem:** Refreshing the page would log the user out.
 
